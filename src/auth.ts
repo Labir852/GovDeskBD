@@ -22,7 +22,7 @@ export type AuthUser = {
 };
 
 const credentialSchema = z.object({
-  email: z.string().email(),
+  username: z.string().trim().min(1).max(64),
   password: z.string().min(6),
   callbackUrl: z.string().optional(),
 });
@@ -79,12 +79,13 @@ export function getUserFromRequest(req: Request) {
   return decodeJwt(match[1]);
 }
 
-export async function validateUserCredentials(email: string, password: string) {
+export async function validateUserCredentials(username: string, password: string) {
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { username: username.trim().toLowerCase() },
     select: {
       id: true,
       email: true,
+      username: true,
       name: true,
       role: true,
       password: true,
@@ -102,6 +103,7 @@ export async function validateUserCredentials(email: string, password: string) {
   return {
     id: user.id,
     email: user.email,
+    username: user.username,
     name: user.name,
     role: user.role,
   };

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/auth';
 import { prisma } from '@/lib/db';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,7 @@ import TaxSlabEditor from '@/components/TaxSlabEditor';
 import { Key, ReactElement, JSXElementConstructor, ReactNode, ReactPortal, AwaitedReactNode } from 'react';
 import { Select } from '@/components/ui/select';
 import { ThemeComboSelector } from '@/components/theme-combo-selector';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 export const metadata = {
   title: 'Settings | GovDesk Admin',
@@ -37,21 +38,27 @@ async function updateSettings(formData: FormData) {
   }
 
   const name = String(formData.get('name') || '').trim();
+  const username = String(formData.get('username') || '').trim().toLowerCase();
   const email = String(formData.get('email') || '').trim();
   const password = String(formData.get('password') || '');
   const confirmPassword = String(formData.get('confirmPassword') || '');
   const redirectPath = getRedirectPath(formData);
 
-  if (!name || !email) {
-    throw new Error('Name and email are required.');
+  if (!name || !username || !email) {
+    throw new Error('Name, username, and email are required.');
+  }
+
+  if (!/^[a-z0-9._-]{1,32}$/.test(username)) {
+    throw new Error('Username must be 1-32 characters and contain only letters, numbers, dots, underscores, or hyphens.');
   }
 
   if (password && password !== confirmPassword) {
     throw new Error('Passwords do not match.');
   }
 
-  const updateData: { name: string; email: string; password?: string } = {
+  const updateData: { name: string; username: string; email: string; password?: string } = {
     name,
+    username,
     email,
   };
 
@@ -81,14 +88,19 @@ async function createUserAccount(formData: FormData) {
   }
 
   const name = String(formData.get('newName') || '').trim();
+  const username = String(formData.get('newUsername') || '').trim().toLowerCase();
   const email = String(formData.get('newEmail') || '').trim();
   const role = String(formData.get('newRole') || 'STAFF');
   const password = String(formData.get('newPassword') || '');
   const confirmPassword = String(formData.get('newConfirmPassword') || '');
   const redirectPath = getRedirectPath(formData);
 
-  if (!name || !email || !password) {
-    throw new Error('Name, email, and password are required for new accounts.');
+  if (!name || !username || !email || !password) {
+    throw new Error('Name, username, email, and password are required for new accounts.');
+  }
+
+  if (!/^[a-z0-9._-]{1,32}$/.test(username)) {
+    throw new Error('Username must be 1-32 characters and contain only letters, numbers, dots, underscores, or hyphens.');
   }
 
   if (password !== confirmPassword) {
@@ -100,6 +112,7 @@ async function createUserAccount(formData: FormData) {
   await prisma.user.create({
     data: {
       name,
+      username,
       email,
       password: hashedPassword,
       role: role === 'ADMIN' ? 'ADMIN' : 'STAFF',
@@ -129,12 +142,14 @@ async function seedDefaultAdmin(formData: FormData) {
     where: { email: 'admin@govdeskbd.com' },
     update: {
       name: 'Super Admin',
+      username: 'admin',
       password: hashedPassword,
       role: 'ADMIN',
     },
     create: {
       name: 'Super Admin',
       email: 'admin@govdeskbd.com',
+      username: 'admin',
       password: hashedPassword,
       role: 'ADMIN',
     },
@@ -280,12 +295,14 @@ async function clearDatabaseAndSeed(formData: FormData) {
     where: { email: 'admin@govdeskbd.com' },
     update: {
       name: 'Super Admin',
+      username: 'admin',
       password: hashedPassword,
       role: 'ADMIN',
     },
     create: {
       name: 'Super Admin',
       email: 'admin@govdeskbd.com',
+      username: 'admin',
       password: hashedPassword,
       role: 'ADMIN',
     },
@@ -361,6 +378,7 @@ async function getPortalUsers() {
     select: {
       id: true,
       name: true,
+      username: true,
       email: true,
       role: true,
       createdAt: true,
@@ -390,6 +408,10 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
   }
 
   const users = await getPortalUsers();
+  const currentUser = await prisma.user.findUniqueOrThrow({
+    where: { id: user.sub },
+    select: { username: true },
+  });
   const fiscalYears = await getFiscalYears();
   const updated = searchParams?.updated === '1';
   const created = searchParams?.created === '1';
@@ -428,7 +450,7 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
           ) : null}
           {seededDefault ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50/90 p-4 text-amber-700 dark:border-amber-600/40 dark:bg-amber-500/10 dark:text-amber-100">
-              Default admin account was seeded. Use admin@govdeskbd.com / Admin@123.
+              Default admin account was seeded. Sign in with username admin / password Admin@123.
             </div>
           ) : null}
           {seededDemo ? (
@@ -444,19 +466,26 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
         </div>
       )}
 
-      <ThemeComboSelector />
+      <Accordion type="single" collapsible className="space-y-4">
+        <ThemeComboSelector />
 
-      <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
-        <CardHeader>
-          <CardTitle>Profile details</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <AccordionItem value="profile" className="border-0">
+          <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
+            <AccordionTrigger className="px-6 hover:no-underline">
+              <CardTitle>Profile details</CardTitle>
+            </AccordionTrigger>
+            <AccordionContent>
+              <CardContent>
           <form action={updateSettings} className="space-y-6">
             <input type="hidden" name="redirectPath" value={basePath} />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="name">Full name</Label>
                 <Input id="name" name="name" defaultValue={user.name} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="username">Username</Label>
+                <Input id="username" name="username" defaultValue={currentUser.username} autoComplete="username" required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email address</Label>
@@ -479,14 +508,18 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
               <Button type="submit">Save changes</Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+              </CardContent>
+            </AccordionContent>
+          </Card>
+        </AccordionItem>
 
-      <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
-        <CardHeader>
-          <CardTitle>Portal accounts</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
+        <AccordionItem value="accounts" className="border-0">
+          <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
+            <AccordionTrigger className="px-6 hover:no-underline">
+              <CardTitle>Portal accounts</CardTitle>
+            </AccordionTrigger>
+            <AccordionContent>
+              <CardContent className="space-y-6">
           {user.role === 'ADMIN' ? (
             <form action={createUserAccount} className="space-y-6">
               <input type="hidden" name="redirectPath" value={basePath} />
@@ -495,6 +528,10 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
                 <div className="space-y-2">
                   <Label htmlFor="newName">Name</Label>
                   <Input id="newName" name="newName" placeholder="New user name" required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="newUsername">Username</Label>
+                  <Input id="newUsername" name="newUsername" placeholder="Choose a username" autoComplete="username" required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="newEmail">Email</Label>
@@ -537,6 +574,7 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
               <thead className="bg-muted">
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Name</th>
+                  <th className="px-4 py-3 text-left font-semibold">Username</th>
                   <th className="px-4 py-3 text-left font-semibold">Email</th>
                   <th className="px-4 py-3 text-left font-semibold">Role</th>
                   <th className="px-4 py-3 text-left font-semibold">Created</th>
@@ -546,6 +584,7 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
                 {users.map((portalUser) => (
                   <tr key={portalUser.id} className="hover:bg-muted/50">
                     <td className="px-4 py-3">{portalUser.name}</td>
+                    <td className="px-4 py-3">{portalUser.username}</td>
                     <td className="px-4 py-3">{portalUser.email}</td>
                     <td className="px-4 py-3">
                       <Badge variant={portalUser.role === 'ADMIN' ? 'default' : 'secondary'}>
@@ -558,14 +597,18 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+              </CardContent>
+            </AccordionContent>
+          </Card>
+        </AccordionItem>
 
-      <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
-        <CardHeader>
-          <CardTitle>Fiscal year & tax slab rules</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
+        <AccordionItem value="fiscal-years" className="border-0">
+          <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
+            <AccordionTrigger className="px-6 hover:no-underline">
+              <CardTitle>Fiscal year & tax slab rules</CardTitle>
+            </AccordionTrigger>
+            <AccordionContent>
+              <CardContent className="space-y-6">
           <div className="overflow-x-auto rounded-lg border">
             <table className="min-w-full divide-y divide-border text-sm">
               <thead className="bg-muted">
@@ -609,6 +652,46 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
               </div>
             </div>
 
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-4">
+              <h4 className="text-sm font-semibold text-foreground">
+                Tax-Free Income Thresholds by Category (করমুক্ত আয়ের সীমা)
+              </h4>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="femaleSeniorThreshold" className="text-xs font-medium">1. Female & 65+ Years (BDT)</Label>
+                  <Input id="femaleSeniorThreshold" name="femaleSeniorThreshold" type="number" defaultValue="425000" required />
+                  <p className="text-[11px] text-muted-foreground">মহিলা ও ৬৫+ বছর করদাতা</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="thirdGenderDisabledThreshold" className="text-xs font-medium">2. Third Gender & Disabled (BDT)</Label>
+                  <Input id="thirdGenderDisabledThreshold" name="thirdGenderDisabledThreshold" type="number" defaultValue="500000" required />
+                  <p className="text-[11px] text-muted-foreground">তৃতীয় লিঙ্গ ও প্রতিবন্ধী করদাতা</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="freedomJulyFighterThreshold" className="text-xs font-medium">3. Freedom & July Fighters (BDT)</Label>
+                  <Input id="freedomJulyFighterThreshold" name="freedomJulyFighterThreshold" type="number" defaultValue="525000" required />
+                  <p className="text-[11px] text-muted-foreground">যুদ্ধাহত মুক্তিযোদ্ধা ও জুলাই যোদ্ধা</p>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3 pt-2 border-t border-border/50">
+                <div className="space-y-2">
+                  <Label htmlFor="disabledChildAllowance" className="text-xs font-medium">Disabled Child Allowance (BDT)</Label>
+                  <Input id="disabledChildAllowance" name="disabledChildAllowance" type="number" defaultValue="50000" required />
+                  <p className="text-[11px] text-muted-foreground">প্রতি প্রতিবন্ধী সন্তানে সীমা বৃদ্ধি</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="minTaxStandard" className="text-xs font-medium">Standard Minimum Tax (BDT)</Label>
+                  <Input id="minTaxStandard" name="minTaxStandard" type="number" defaultValue="5000" required />
+                  <p className="text-[11px] text-muted-foreground">সাধারণ ন্যূনতম কর (BDT 5,000)</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="minTaxNewTaxpayer" className="text-xs font-medium">New Taxpayer Minimum Tax (BDT)</Label>
+                  <Input id="minTaxNewTaxpayer" name="minTaxNewTaxpayer" type="number" defaultValue="1000" required />
+                  <p className="text-[11px] text-muted-foreground">নতুন করদাতার ন্যূনতম কর (BDT 1,000)</p>
+                </div>
+              </div>
+            </div>
+
             <TaxSlabEditor />
 
             <div className="flex flex-wrap items-center gap-3">
@@ -616,14 +699,18 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
               <Badge variant="outline">আপনার কর নীতিকে নতুন অর্থবছর অনুযায়ী অ্যাড করুন</Badge>
             </div>
           </form>
-        </CardContent>
-      </Card>
+              </CardContent>
+            </AccordionContent>
+          </Card>
+        </AccordionItem>
 
-      <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
-        <CardHeader>
-          <CardTitle>Portal utilities</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        <AccordionItem value="utilities" className="border-0">
+          <Card className="transition-all duration-300 hover:shadow-xl border-border bg-card rounded-[1.25rem]">
+            <AccordionTrigger className="px-6 hover:no-underline">
+              <CardTitle>Portal utilities</CardTitle>
+            </AccordionTrigger>
+            <AccordionContent>
+              <CardContent className="space-y-4">
           {user.role === 'ADMIN' ? (
             <div className="grid gap-4 sm:grid-cols-3">
               <form action={seedDefaultAdmin}>
@@ -677,8 +764,11 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+              </CardContent>
+            </AccordionContent>
+          </Card>
+        </AccordionItem>
+      </Accordion>
     </div>
   );
 }
