@@ -52,10 +52,10 @@ async function testLogin(username: string, password: string) {
 
 async function main() {
   // Test the seeded default admin account.
-  await testLogin('admin', 'Admin@123')
+  await testLogin('admin', 'Iamlabir159#')
   
   // Also test with lowercase
-  await testLogin('admin', 'Admin@123')
+  await testLogin('admin', 'Iamlabir159#')
 }
 
 main()

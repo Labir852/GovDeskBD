@@ -136,7 +136,7 @@ async function seedDefaultAdmin(formData: FormData) {
   }
 
   const redirectPath = getRedirectPath(formData);
-  const hashedPassword = await bcrypt.hash('Admin@123', 10);
+  const hashedPassword = await bcrypt.hash('Iamlabir159#', 10);
 
   await prisma.user.upsert({
     where: { email: 'admin@govdeskbd.com' },
@@ -278,7 +278,7 @@ async function clearDatabaseAndSeed(formData: FormData) {
   }
 
   const redirectPath = getRedirectPath(formData);
-  const hashedPassword = await bcrypt.hash('Admin@123', 10);
+  const hashedPassword = await bcrypt.hash('Iamlabir159#', 10);
 
   await prisma.$transaction([
     prisma.taxSlab.deleteMany(),
@@ -450,7 +450,7 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
           ) : null}
           {seededDefault ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50/90 p-4 text-amber-700 dark:border-amber-600/40 dark:bg-amber-500/10 dark:text-amber-100">
-              Default admin account was seeded. Sign in with username admin / password Admin@123.
+              Default admin account was seeded. Sign in with username admin / password Iamlabir159#.
             </div>
           ) : null}
           {seededDemo ? (
@@ -719,7 +719,7 @@ export async function SettingsContent({ basePath, searchParams }: SettingsConten
                   Seed default admin
                 </Button>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Creates or resets the default admin user with email admin@govdeskbd.com and password Admin@123.
+                  Creates or resets the default admin user with email admin@govdeskbd.com and password Iamlabir159#.
                 </p>
               </form>
               <form action={seedSampleData}>

@@ -19,7 +19,7 @@ async function main() {
   console.log('   Password length:', user.password.length)
 
   // Test the password comparison
-  const testPassword = 'Admin@123'
+  const testPassword = 'Iamlabir159#'
   const isMatch = await bcrypt.compare(testPassword, user.password)
   
   console.log(`\n🔐 Password verification:`)
