@@ -8,6 +8,7 @@ on:
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -17,8 +18,21 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Validate database secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Missing required GitHub secret: DATABASE_URL"
+            exit 1
+          fi
+
       - name: Run database keep-alive query
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DATABASE_URL }}
-        run: npx --yes prisma@5.22.0 db execute --stdin --schema=prisma/schema.prisma <<< 'SELECT 1;'
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          PGCONNECT_TIMEOUT=30 timeout 45s psql "$DATABASE_URL" --set=ON_ERROR_STOP=1 --command='SELECT 1;'
