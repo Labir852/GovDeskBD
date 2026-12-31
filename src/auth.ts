@@ -79,9 +79,15 @@ export function getUserFromRequest(req: Request) {
   return decodeJwt(match[1]);
 }
 
-export async function validateUserCredentials(username: string, password: string) {
-  const user = await prisma.user.findUnique({
-    where: { username: username.trim().toLowerCase() },
+export async function validateUserCredentials(identifier: string, password: string) {
+  const normalizedIdentifier = identifier.trim().toLowerCase();
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { username: { equals: normalizedIdentifier, mode: 'insensitive' } },
+        { email: { equals: normalizedIdentifier, mode: 'insensitive' } },
+      ],
+    },
     select: {
       id: true,
       email: true,

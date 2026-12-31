@@ -88,12 +88,12 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="username" className="text-sm font-medium text-foreground">Username</Label>
+              <Label htmlFor="username" className="text-sm font-medium text-foreground">Username or email</Label>
               <Input
                 id="username"
                 name="username"
                 type="text"
-                placeholder="Enter your username"
+                placeholder="Enter your username or email"
                 required
                 disabled={loading}
                 autoComplete="username"

@@ -5,7 +5,9 @@ export async function POST(req: Request) {
   
   const payload = contentType.includes('application/json') ? await req.json() : await req.formData();
     
-  const username = contentType.includes('application/json') ? payload.username?.toString() : payload.get('username')?.toString();
+  const username = contentType.includes('application/json')
+    ? (payload.username ?? payload.email)?.toString()
+    : (payload.get('username') ?? payload.get('email'))?.toString();
   const password = contentType.includes('application/json') ? payload.password?.toString() : payload.get('password')?.toString();
   const callbackUrl = contentType.includes('application/json') ? payload.callbackUrl?.toString() : payload.get('callbackUrl')?.toString();
   

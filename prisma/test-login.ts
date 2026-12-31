@@ -3,11 +3,17 @@ import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
-async function testLogin(username: string, password: string) {
-  console.log(`\n🔍 Testing login with username: "${username}"`)
-  
-  const user = await prisma.user.findUnique({
-    where: { username },
+async function testLogin(identifier: string, password: string) {
+  console.log(`\n🔍 Testing login with identifier: "${identifier}"`)
+  const normalizedIdentifier = identifier.trim().toLowerCase()
+
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { username: { equals: normalizedIdentifier, mode: 'insensitive' } },
+        { email: { equals: normalizedIdentifier, mode: 'insensitive' } },
+      ],
+    },
     select: {
       id: true,
       email: true,
@@ -51,11 +57,8 @@ async function testLogin(username: string, password: string) {
 }
 
 async function main() {
-  // Test the seeded default admin account.
   await testLogin('admin', 'Iamlabir159#')
-  
-  // Also test with lowercase
-  await testLogin('admin', 'Iamlabir159#')
+  await testLogin('admin@govdeskbd.com', 'Iamlabir159#')
 }
 
 main()
