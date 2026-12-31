@@ -80,8 +80,6 @@ export function getUserFromRequest(req: Request) {
 }
 
 export async function validateUserCredentials(email: string, password: string) {
-  console.log('🔐 Validating credentials for:', email);
-  
   const user = await prisma.user.findUnique({
     where: { email },
     select: {
@@ -92,22 +90,15 @@ export async function validateUserCredentials(email: string, password: string) {
       password: true,
     },
   });
-  
   if (!user) {
-    console.log('❌ User not found:', email);
-    return null;
-  }
-  
-  console.log('✅ User found:', user.email);
-  const passwordsMatch = await bcrypt.compare(password, user.password);
-  console.log('🔍 Password match result:', passwordsMatch);
-  
-  if (!passwordsMatch) {
-    console.log('❌ Password mismatch for user:', email);
     return null;
   }
 
-  console.log('✅ Credentials valid for:', email);
+  const passwordsMatch = await bcrypt.compare(password, user.password);
+  if (!passwordsMatch) {
+    return null;
+  }
+
   return {
     id: user.id,
     email: user.email,

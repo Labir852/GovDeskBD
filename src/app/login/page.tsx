@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Shield, Loader2, AlertCircle } from "lucide-react"
+import { Shield, Loader2, AlertCircle, Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -14,6 +14,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -28,19 +29,17 @@ export default function LoginPage() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, callbackUrl: '/dashboard' }),
+        body: JSON.stringify({ email, password }),
       });
 
-      if (!response.ok && response.status !== 302) {
+      if (!response.ok) {
         const data = await response.json();
         setError(data.error?.message || data.error || "Invalid email or password");
         setLoading(false);
         return;
       }
 
-      // Successful login - keep loading state visible and redirect
-      await new Promise(resolve => setTimeout(resolve, 500));
-      router.push("/dashboard");
+      router.replace("/dashboard");
       
     } catch (err) {
       setError("An error occurred. Please try again.");
@@ -54,40 +53,6 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-96 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.16),transparent_24%),radial-gradient(circle_at_20%_30%,_rgba(168,85,247,0.14),transparent_18%)] blur-3xl" />
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-sky-400/15 via-cyan-300/10 to-fuchsia-400/0 blur-3xl" />
       <div className="pointer-events-none absolute right-0 bottom-16 h-52 w-52 rounded-full bg-gradient-to-br from-slate-900/20 to-transparent blur-3xl" />
-
-      {loading && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm"
-        >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.25 }}
-            className="flex w-full max-w-sm flex-col items-center gap-5 rounded-[2rem] border border-border/10 bg-card/90 p-7 text-center shadow-2xl shadow-black/10 backdrop-blur-xl"
-          >
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: "linear" }}
-              className="flex h-16 w-16 items-center justify-center rounded-full bg-sky-500/10"
-            >
-              <Shield className="h-8 w-8 text-sky-600" />
-            </motion.div>
-            <div className="space-y-1">
-              <p className="text-lg font-semibold text-foreground">Signing in securely</p>
-              <p className="text-sm text-muted-foreground">Please wait while we verify your credentials.</p>
-            </div>
-            <div className="w-full overflow-hidden rounded-full bg-slate-200/70 h-1.5">
-              <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-sky-500 to-fuchsia-500"
-                animate={{ x: ['-100%', '100%'] }}
-                transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-              />
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
 
       <motion.main
         initial={{ opacity: 0, y: 20 }}
@@ -137,19 +102,32 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password" className="text-sm font-medium text-foreground">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="••••••••"
-                required
-                disabled={loading}
-                className="min-h-[3rem] rounded-2xl border border-border bg-input px-4 py-3 text-foreground shadow-sm transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 disabled:cursor-not-allowed disabled:bg-muted"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  required
+                  disabled={loading}
+                  className="min-h-[3rem] rounded-2xl border border-border bg-input px-4 py-3 pr-12 text-foreground shadow-sm transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 disabled:cursor-not-allowed disabled:bg-muted"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  disabled={loading}
+                  className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted-foreground hover:text-foreground disabled:cursor-not-allowed"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <motion.div whileHover={!loading ? { y: -1 } : {}} whileTap={!loading ? { scale: 0.98 } : {}}>
               <Button
                 type="submit"
+                aria-busy={loading}
                 className="w-full rounded-full bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-[0_15px_30px_-20px_rgba(15,23,42,0.45)] transition duration-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-70"
                 disabled={loading}
               >
